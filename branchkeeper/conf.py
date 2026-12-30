@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from branchkeeper.database.naming import MAX_NAME_PREFIX_LENGTH, VALID_PREFIX
-from branchkeeper.exceptions import ConfigurationError
+from branchkeeper.exceptions import BranchKeeperInactive, ConfigurationError
 
 logger = logging.getLogger("branchkeeper")
 
@@ -278,3 +278,21 @@ def is_active(config, debug):
         )
         return True
     return False
+
+
+def inactive_reason(config, debug):
+    """Why BranchKeeper is inactive, or ``None`` when it may run."""
+    if not config.enabled:
+        return "BRANCHKEEPER['ENABLED'] is False"
+    if not debug and not config.allow_without_debug:
+        return "DEBUG is off"
+    return None
+
+
+def require_active(config, debug):
+    """Refuse a state-changing command unless BranchKeeper is active."""
+    reason = inactive_reason(config, debug)
+    if reason is not None:
+        hint = "Set BRANCHKEEPER['ENABLED'] = True." if not config.enabled else None
+        raise BranchKeeperInactive(f"BranchKeeper is inactive: {reason}.", hint=hint)
+    is_active(config, debug)  # logs the override warning

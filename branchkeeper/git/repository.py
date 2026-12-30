@@ -19,6 +19,23 @@ IN_PROGRESS_MARKERS = [
 ]
 
 SCP_LIKE_URL = re.compile(r"^(?:[^@/]+@)?(?P<host>[^:/]+):(?P<path>.+)$")
+GIT_VERSION = re.compile(r"git version (\d+)\.(\d+)(?:\.(\d+))?")
+# --path-format=absolute arrived in Git 2.31.
+MINIMUM_GIT_VERSION = (2, 31)
+
+
+def git_version():
+    """The installed Git version as a tuple, such as ``(2, 54, 0)``."""
+    executable = shutil.which("git")
+    if executable is None:
+        raise GitNotFound("The git executable was not found on PATH.")
+    output = subprocess.run(
+        [executable, "--version"], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}
+    ).stdout
+    match = GIT_VERSION.search(output)
+    if match is None:
+        raise GitError(f"Could not read the Git version from {output.strip()!r}.")
+    return tuple(int(part or 0) for part in match.groups())
 
 
 class GitRepository:

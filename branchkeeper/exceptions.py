@@ -31,6 +31,14 @@ class ConfigurationError(BranchKeeperError):
     hint = "Fix the BRANCHKEEPER setting in your settings module."
 
 
+class BranchKeeperInactive(BranchKeeperError):
+    code = "inactive"
+    hint = (
+        "BranchKeeper only changes state when DEBUG is True. To run it with "
+        "DEBUG off, for example in CI, set BRANCHKEEPER['ALLOW_WITHOUT_DEBUG'] = True."
+    )
+
+
 class RegistryError(BranchKeeperError):
     code = "registry-error"
     hint = "Run `python manage.py branchkeeper doctor` to check the local registry."

@@ -55,11 +55,15 @@ def configure_databases(databases, *, config, debug, base_dir):
     global _resolution
     _resolution = None
     try:
-        resolution = _resolve(databases, config, debug, base_dir)
+        resolution = resolve(config, debug=debug, base_dir=base_dir)
     except BranchKeeperError as error:
         raise ImproperlyConfigured(f"BranchKeeper could not choose a database.\n{error}") from error
     if resolution is None:
         return databases
+    if resolution.alias not in databases:
+        raise ImproperlyConfigured(
+            f"BRANCHKEEPER['DATABASE']['ALIAS'] is {resolution.alias!r}, which is not in DATABASES."
+        )
     _resolution = resolution
     configured = dict(databases)
     configured[resolution.alias] = copy.deepcopy(databases[resolution.alias])
@@ -67,16 +71,17 @@ def configure_databases(databases, *, config, debug, base_dir):
     return configured
 
 
-def _resolve(databases, raw_config, debug, base_dir):
+def resolve(raw_config, *, debug, base_dir):
+    """The database the current branch of ``base_dir`` uses, as a ``Resolution``.
+
+    ``None`` when BranchKeeper is inactive, outside a Git repository or not
+    initialized. Raises ``BranchKeeperError`` for anything else.
+    """
     config = load_config(raw_config)
     if not is_active(config, debug):
         logger.debug("BranchKeeper is inactive; DATABASES left unchanged.")
         return None
     alias = config.database.alias
-    if alias not in databases:
-        raise ImproperlyConfigured(
-            f"BRANCHKEEPER['DATABASE']['ALIAS'] is {alias!r}, which is not in DATABASES."
-        )
 
     repo = GitRepository(base_dir)
     try:
