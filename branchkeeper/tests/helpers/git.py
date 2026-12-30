@@ -47,6 +47,10 @@ class GitRepo:
     def git(self, *args):
         return run(["git", *args], cwd=self.path).strip()
 
+    def attempt(self, *args):
+        """Run a git command expected to stop part-way, such as a conflicting merge."""
+        return subprocess.run(["git", *args], cwd=self.path, capture_output=True, text=True)
+
     def current_branch(self):
         return self.git("branch", "--show-current")
 
@@ -54,6 +58,10 @@ class GitRepo:
         self.git("add", "--all")
         self.git("commit", "--quiet", "-m", message)
         return self.git("rev-parse", "HEAD")
+
+    def commit_file(self, name, content, message):
+        (self.path / name).write_text(content)
+        return self.commit_all(message)
 
     def branch_exists(self, branch):
         result = subprocess.run(

@@ -1,32 +1,10 @@
 import re
-import subprocess
 
 import pytest
 
 from branchkeeper.exceptions import GitError, GitNotFound, NotAGitRepository
 from branchkeeper.git.repository import GitRepository, normalize_remote_url
 from branchkeeper.tests.helpers.git import run
-
-
-def attempt(repo, *args):
-    """Run a git command that is expected to stop part-way, such as a conflicting merge."""
-    return subprocess.run(["git", *args], cwd=repo.path, capture_output=True, text=True)
-
-
-def commit_file(repo, name, content, message):
-    (repo.path / name).write_text(content)
-    return repo.commit_all(message)
-
-
-@pytest.fixture
-def conflicting_repo(git_repo):
-    """``main`` and ``feature/x`` both change ``file.txt`` from a common base."""
-    commit_file(git_repo, "file.txt", "base\n", "base")
-    git_repo.checkout("feature/x", create=True)
-    commit_file(git_repo, "file.txt", "feature\n", "feature change")
-    git_repo.checkout("main")
-    commit_file(git_repo, "file.txt", "main\n", "main change")
-    return git_repo
 
 
 def test_normal_branch(git_repo):
@@ -91,7 +69,7 @@ def test_other_git_failures_carry_stderr(git_repo):
 
 
 def test_merge_with_conflict(conflicting_repo):
-    assert attempt(conflicting_repo, "merge", "feature/x").returncode != 0
+    assert conflicting_repo.attempt("merge", "feature/x").returncode != 0
     repo = GitRepository(conflicting_repo.path)
     assert repo.operation_in_progress() == "merge"
     assert repo.is_merge_or_rebase_in_progress() is True
@@ -101,7 +79,7 @@ def test_merge_with_conflict(conflicting_repo):
 
 def test_rebase_with_conflict(conflicting_repo):
     conflicting_repo.checkout("feature/x")
-    assert attempt(conflicting_repo, "rebase", "main").returncode != 0
+    assert conflicting_repo.attempt("rebase", "main").returncode != 0
     repo = GitRepository(conflicting_repo.path)
     assert repo.operation_in_progress() == "rebase"
     assert repo.current_branch() is None
@@ -111,7 +89,7 @@ def test_rebase_with_conflict(conflicting_repo):
 
 def test_apply_based_rebase_reads_head_name(conflicting_repo):
     conflicting_repo.checkout("feature/x")
-    assert attempt(conflicting_repo, "rebase", "--apply", "main").returncode != 0
+    assert conflicting_repo.attempt("rebase", "--apply", "main").returncode != 0
     repo = GitRepository(conflicting_repo.path)
     assert repo.operation_in_progress() == "rebase"
     assert repo.rebase_head_name() == "feature/x"
@@ -120,7 +98,7 @@ def test_apply_based_rebase_reads_head_name(conflicting_repo):
 def test_am_with_conflict_is_not_reported_as_rebase(conflicting_repo, tmp_path):
     patch = tmp_path / "feature.patch"
     patch.write_text(conflicting_repo.git("format-patch", "-1", "feature/x", "--stdout") + "\n")
-    assert attempt(conflicting_repo, "am", str(patch)).returncode != 0
+    assert conflicting_repo.attempt("am", str(patch)).returncode != 0
     repo = GitRepository(conflicting_repo.path)
     assert repo.operation_in_progress() == "am"
     assert repo.rebase_head_name() is None
@@ -131,13 +109,13 @@ def test_no_rebase_head_name_outside_a_rebase(git_repo):
 
 
 def test_cherry_pick_with_conflict(conflicting_repo):
-    assert attempt(conflicting_repo, "cherry-pick", "feature/x").returncode != 0
+    assert conflicting_repo.attempt("cherry-pick", "feature/x").returncode != 0
     assert GitRepository(conflicting_repo.path).operation_in_progress() == "cherry-pick"
 
 
 def test_revert_with_conflict(conflicting_repo):
-    commit_file(conflicting_repo, "file.txt", "main again\n", "second main change")
-    assert attempt(conflicting_repo, "revert", "--no-edit", "HEAD~1").returncode != 0
+    conflicting_repo.commit_file("file.txt", "main again\n", "second main change")
+    assert conflicting_repo.attempt("revert", "--no-edit", "HEAD~1").returncode != 0
     assert GitRepository(conflicting_repo.path).operation_in_progress() == "revert"
 
 
@@ -158,14 +136,14 @@ def test_linked_worktree(git_repo, tmp_path):
 
 def test_operation_in_one_worktree_is_not_seen_in_another(conflicting_repo, tmp_path):
     worktree = conflicting_repo.add_worktree(tmp_path / "wt", "feature/x")
-    assert attempt(worktree, "merge", "main").returncode != 0
+    assert worktree.attempt("merge", "main").returncode != 0
     assert GitRepository(worktree.path).operation_in_progress() == "merge"
     assert GitRepository(conflicting_repo.path).operation_in_progress() is None
 
 
 def test_shallow_clone(git_repo, tmp_path):
-    commit_file(git_repo, "file.txt", "one\n", "one")
-    commit_file(git_repo, "file.txt", "two\n", "two")
+    git_repo.commit_file("file.txt", "one\n", "one")
+    git_repo.commit_file("file.txt", "two\n", "two")
     clone = tmp_path / "clone"
     run(["git", "clone", "--quiet", "--depth", "1", f"file://{git_repo.path}", str(clone)], cwd=tmp_path)
     assert GitRepository(clone).is_shallow() is True
@@ -222,7 +200,7 @@ def test_local_branches_use_full_names(git_repo):
 
 
 def test_is_ignored(git_repo):
-    commit_file(git_repo, ".gitignore", "*.log\n", "ignore logs")
+    git_repo.commit_file(".gitignore", "*.log\n", "ignore logs")
     repo = GitRepository(git_repo.path)
     assert repo.is_ignored("debug.log") is True
     assert repo.is_ignored("notes.txt") is False

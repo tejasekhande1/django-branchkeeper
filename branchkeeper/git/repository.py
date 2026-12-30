@@ -112,6 +112,11 @@ class GitRepository:
     def has_unmerged_paths(self):
         return bool(self._output("ls-files", "--unmerged"))
 
+    def has_uncommitted_changes(self):
+        """Staged, unstaged or untracked changes. Untracked files count: a new
+        migration file changes the branch's migration set before it is committed."""
+        return bool(self._output("status", "--porcelain", "--untracked-files=normal"))
+
     def is_shallow(self):
         return self._output("rev-parse", "--is-shallow-repository") == "true"
 
