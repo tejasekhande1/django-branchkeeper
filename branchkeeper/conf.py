@@ -1,18 +1,13 @@
 import difflib
 import logging
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from branchkeeper.database.naming import MAX_NAME_PREFIX_LENGTH, VALID_PREFIX
 from branchkeeper.exceptions import ConfigurationError
 
 logger = logging.getLogger("branchkeeper")
-
-# Generated database names are at most 58 bytes: prefix, "_", branch slug,
-# "_", 8-character hash. A prefix of at most 37 leaves 11 bytes for the slug.
-MAX_NAME_PREFIX_LENGTH = 37
-NAME_PREFIX_PATTERN = re.compile(r"[a-z][a-z0-9_]*")
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,7 +145,7 @@ def _optional(validate):
 
 def _name_prefix(value):
     _string(value)
-    if not NAME_PREFIX_PATTERN.fullmatch(value):
+    if not VALID_PREFIX.fullmatch(value):
         raise _Invalid(
             "must start with a lowercase letter and contain only lowercase "
             f"letters, digits and underscores, got {value!r}"

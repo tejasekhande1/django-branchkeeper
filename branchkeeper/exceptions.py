@@ -46,6 +46,14 @@ class RegistryConflict(RegistryError):
     hint = "Run `python manage.py branchkeeper status` to see the existing records."
 
 
+class InvalidDatabaseName(BranchKeeperError):
+    code = "invalid-database-name"
+    hint = (
+        "BranchKeeper only manages databases it named itself; "
+        "run `python manage.py branchkeeper status` to see them."
+    )
+
+
 class GitError(BranchKeeperError):
     code = "git-error"
     hint = "Check that `git status` works in this directory."
