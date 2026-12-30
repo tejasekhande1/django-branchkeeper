@@ -19,6 +19,13 @@ def test_normal_branch(git_repo):
     assert repo.is_shallow() is False
 
 
+def test_locate_returns_root_and_common_dir(git_repo, tmp_path):
+    worktree = git_repo.add_worktree(tmp_path / "wt", "feature/other")
+    root, common_dir = GitRepository(worktree.path / ".").locate()
+    assert root == worktree.path.resolve()
+    assert common_dir == git_repo.path.resolve() / ".git"
+
+
 def test_paths_are_absolute_from_a_subdirectory(git_repo):
     subdirectory = git_repo.path / "a" / "b"
     subdirectory.mkdir(parents=True)

@@ -64,6 +64,14 @@ class GitRepository:
     def repository_root(self):
         return Path(self._output("rev-parse", "--show-toplevel"))
 
+    def locate(self):
+        """``(repository_root, git_common_dir)`` from a single git call."""
+        output = self._output(
+            "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"
+        )
+        root, common_dir = output.splitlines()
+        return Path(root), Path(common_dir)
+
     def git_common_dir(self):
         """The Git directory shared by all worktrees of this clone, as an absolute path."""
         return Path(self._output("rev-parse", "--path-format=absolute", "--git-common-dir"))
