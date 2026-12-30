@@ -55,3 +55,7 @@ coverage.xml
 # Celery
 celerybeat-schedule
 celerybeat.pid
+
+# BranchKeeper local state (registry, snapshots, logs) when kept in the working tree
+.branchkeeper/
+/docs
