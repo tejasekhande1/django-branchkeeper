@@ -36,6 +36,16 @@ class RegistryError(BranchKeeperError):
     hint = "Run `python manage.py branchkeeper doctor` to check the local registry."
 
 
+class RegistryNotInitialized(RegistryError):
+    code = "registry-not-initialized"
+    hint = "Run `python manage.py branchkeeper init` in this repository."
+
+
+class RegistryConflict(RegistryError):
+    code = "registry-conflict"
+    hint = "Run `python manage.py branchkeeper status` to see the existing records."
+
+
 class GitError(BranchKeeperError):
     code = "git-error"
     hint = "Check that `git status` works in this directory."
